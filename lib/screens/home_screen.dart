@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:project_3/database/database_helper.dart';
+import 'package:project_3/services/api_service.dart';
 import 'package:project_3/screens/product_detail_screen.dart';
 import 'package:project_3/screens/cart_screen.dart';
 import 'package:project_3/screens/profile_screen.dart';
@@ -29,7 +29,6 @@ class _HomeScreenState extends State<HomeScreen>
     'Alat Rumah Tangga'
   ];
 
-  // ── Animasi pulse untuk tombol AI ────────────
   late final AnimationController _pulseCtrl;
   late final Animation<double> _pulseAnim;
 
@@ -39,7 +38,6 @@ class _HomeScreenState extends State<HomeScreen>
     _currentUser = Map<String, dynamic>.from(widget.user);
     _loadProducts();
 
-    // Animasi pulse — mengembang dan mengecil terus-menerus
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -60,7 +58,8 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _loadProducts() async {
     setState(() => _isLoading = true);
     try {
-      final products = await DatabaseHelper.instance.getAllProducts();
+      // ✅ GANTI: DatabaseHelper → ApiService
+      final products = await ApiService.getAllProducts();
       setState(() {
         _products = products;
         _filtered = products;
@@ -76,12 +75,10 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  // ✅ GANTI: getUserByUsername → tidak perlu, pakai data dari token saja
   Future<void> _reloadUser() async {
-    final updatedUser = await DatabaseHelper.instance
-        .getUserByUsername(_currentUser['username']);
-    if (updatedUser != null && mounted) {
-      setState(() => _currentUser = updatedUser);
-    }
+    // Reload produk saja saat kembali dari profile
+    await _loadProducts();
   }
 
   void _filterProducts(String category) {
@@ -118,7 +115,46 @@ class _HomeScreenState extends State<HomeScreen>
         )}';
   }
 
-  // ── Widget tombol AI yang menarik ─────────────
+  // ── Tampilkan gambar: assets / http / file / kosong ──
+  Widget _buildProductImage(String imageUrl) {
+    if (imageUrl.isEmpty) {
+      return Container(
+          color: Colors.grey[200],
+          child: const Icon(Icons.image_not_supported, color: Colors.grey));
+    }
+    if (imageUrl.startsWith('assets/')) {
+      return Image.asset(imageUrl,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Container(
+              color: Colors.grey[200],
+              child:
+                  const Icon(Icons.image_not_supported, color: Colors.grey)));
+    }
+    if (imageUrl.startsWith('http')) {
+      return Image.network(imageUrl,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          loadingBuilder: (ctx, child, progress) {
+            if (progress == null) return child;
+            return Container(
+                color: Colors.grey[200],
+                child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2)));
+          },
+          errorBuilder: (_, __, ___) => Container(
+              color: Colors.grey[200],
+              child:
+                  const Icon(Icons.image_not_supported, color: Colors.grey)));
+    }
+    return Image.file(File(imageUrl),
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+            color: Colors.grey[200],
+            child: const Icon(Icons.image_not_supported, color: Colors.grey)));
+  }
+
   Widget _buildAiButton() {
     return GestureDetector(
       onTap: () => Navigator.push(
@@ -132,7 +168,6 @@ class _HomeScreenState extends State<HomeScreen>
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Lingkaran pulse di belakang
             ScaleTransition(
               scale: _pulseAnim,
               child: Container(
@@ -144,8 +179,6 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
             ),
-
-            // Tombol utama
             Container(
               width: 34,
               height: 34,
@@ -165,11 +198,10 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ],
               ),
-              child: Column(
+              child: const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(Icons.smart_toy_rounded,
-                      color: Colors.white, size: 14),
+                children: [
+                  Icon(Icons.smart_toy_rounded, color: Colors.white, size: 14),
                   Text(
                     'AI',
                     style: TextStyle(
@@ -182,8 +214,6 @@ class _HomeScreenState extends State<HomeScreen>
                 ],
               ),
             ),
-
-            // Badge titik hijau muda (online indicator)
             Positioned(
               right: 1,
               top: 1,
@@ -220,9 +250,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
         actions: [
-          // ── Tombol AI baru ──
           _buildAiButton(),
-
           IconButton(
             icon: const Icon(Icons.shopping_cart_outlined, color: _teal),
             onPressed: () async {
@@ -251,7 +279,6 @@ class _HomeScreenState extends State<HomeScreen>
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Search Bar
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -259,21 +286,17 @@ class _HomeScreenState extends State<HomeScreen>
               onChanged: _search,
               decoration: InputDecoration(
                 hintText: 'Cari...',
-                prefixIcon:
-                    const Icon(Icons.search, color: Colors.grey),
+                prefixIcon: const Icon(Icons.search, color: Colors.grey),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
           ),
-
-          // Tagline
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text(
@@ -285,11 +308,8 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
           ),
-
-          // Category Filter
           Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -302,16 +322,13 @@ class _HomeScreenState extends State<HomeScreen>
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 6),
                       decoration: BoxDecoration(
-                        color:
-                            isSelected ? _teal : Colors.grey[300],
+                        color: isSelected ? _teal : Colors.grey[300],
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         cat,
                         style: TextStyle(
-                          color: isSelected
-                              ? Colors.white
-                              : Colors.black87,
+                          color: isSelected ? Colors.white : Colors.black87,
                           fontSize: 13,
                           fontWeight: isSelected
                               ? FontWeight.bold
@@ -324,8 +341,6 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
           ),
-
-          // Product Grid
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -373,33 +388,6 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildProductImage(String imageUrl) {
-    if (imageUrl.isEmpty) {
-      return Container(color: Colors.grey[200],
-          child: const Icon(Icons.image_not_supported, color: Colors.grey));
-    }
-    if (imageUrl.startsWith('assets/')) {
-      return Image.asset(imageUrl, width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(color: Colors.grey[200],
-              child: const Icon(Icons.image_not_supported, color: Colors.grey)));
-    }
-    if (!imageUrl.startsWith('http')) {
-      return Image.file(File(imageUrl), width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(color: Colors.grey[200],
-              child: const Icon(Icons.image_not_supported, color: Colors.grey)));
-    }
-    return Image.network(imageUrl, width: double.infinity, fit: BoxFit.cover,
-        loadingBuilder: (ctx, child, progress) {
-          if (progress == null) return child;
-          return Container(color: Colors.grey[200],
-              child: const Center(child: CircularProgressIndicator(strokeWidth: 2)));
-        },
-        errorBuilder: (_, __, ___) => Container(color: Colors.grey[200],
-            child: const Icon(Icons.image_not_supported, color: Colors.grey)));
-  }
-
   Widget _buildProductCard(Map<String, dynamic> product) {
     return Container(
       decoration: BoxDecoration(
@@ -419,8 +407,8 @@ class _HomeScreenState extends State<HomeScreen>
           Expanded(
             flex: 3,
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
               child: _buildProductImage(product['image_url'] ?? ''),
             ),
           ),

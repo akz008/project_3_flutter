@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:project_3/services/api_service.dart';
 import 'package:project_3/screens/order_summary_screen.dart';
@@ -29,7 +30,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Future<void> _loadProduct() async {
     try {
-      // ✅ SESUDAH — pakai API
       final product = await ApiService.getProductById(widget.productId);
       setState(() => _product = product);
     } catch (e) {
@@ -50,6 +50,50 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         )}';
   }
 
+  String _str(String key) => (_product?[key] ?? '').toString();
+
+  // ── Tampilkan gambar: assets / http / kosong ──
+  Widget _buildImage(String imageUrl, {double? height, BoxFit fit = BoxFit.cover}) {
+    final placeholder = Container(
+      height: height,
+      color: Colors.grey[200],
+      child: const Center(
+          child: Icon(Icons.image_not_supported, color: Colors.grey, size: 60)),
+    );
+
+    if (imageUrl.isEmpty) return placeholder;
+
+    if (imageUrl.startsWith('assets/')) {
+      return Image.asset(imageUrl,
+          width: double.infinity,
+          height: height,
+          fit: fit,
+          errorBuilder: (_, _, _) => placeholder);
+    }
+
+    if (imageUrl.startsWith('http')) {
+      return Image.network(imageUrl,
+          width: double.infinity,
+          height: height,
+          fit: fit,
+          loadingBuilder: (ctx, child, progress) {
+            if (progress == null) return child;
+            return Container(
+                height: height,
+                color: Colors.grey[200],
+                child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2)));
+          },
+          errorBuilder: (_, _, _) => placeholder);
+    }
+
+    return Image.file(File(imageUrl),
+        width: double.infinity,
+        height: height,
+        fit: fit,
+        errorBuilder: (_, _, _) => placeholder);
+  }
+
   Future<void> _addToCart() async {
     final stok = _product?['stock'] ?? 0;
     if (stok <= 0) {
@@ -60,9 +104,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       );
       return;
     }
-
     try {
-      // ✅ SESUDAH — pakai API (tidak perlu kirim user_id, diambil dari token)
       await ApiService.addToCart(widget.productId, 1);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -102,12 +144,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           cartItems: [
             {
               'product_id': _product!['id'],
-              'name': _product!['name'],
-              'price': _product!['price'],
-              'quantity': 1,
-              'image_url': _product!['image_url'],
-              'stock': _product!['stock'],
-              'selected': 1,
+              'name':       _product!['name'],
+              'price':      _product!['price'],
+              'quantity':   1,
+              'image_url':  _product!['image_url'] ?? '',
+              'stock':      _product!['stock'],
+              'selected':   1,
             }
           ],
           totalAmount: _product!['price'] as int,
@@ -119,12 +161,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (_product == null) {
-      return const Scaffold(
-          body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final stok = _product!['stock'] as int? ?? 0;
+    final stok        = _product!['stock'] as int? ?? 0;
     final isStokHabis = stok <= 0;
+    final imageUrl    = _str('image_url');
+    final description = _str('description');
+    final specs       = _str('specifications');
+    final advantages  = _str('advantages');
+    final unit        = _str('unit');
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -145,8 +191,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             icon: const Icon(Icons.shopping_cart_outlined, color: _teal),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                  builder: (_) => CartScreen(user: widget.user)),
+              MaterialPageRoute(builder: (_) => CartScreen(user: widget.user)),
             ),
           ),
           IconButton(
@@ -165,27 +210,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 SizedBox(
                   width: double.infinity,
                   height: 280,
-                  child: _product!['image_url'] != null &&
-                          (_product!['image_url'] as String).isNotEmpty
-                      ? Image.network(
-                          _product!['image_url'],
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.image_not_supported,
-                                size: 80),
-                          ),
-                        )
-                      : Container(
-                          color: Colors.grey[200],
-                          child: const Icon(Icons.image_not_supported,
-                              size: 80, color: Colors.grey),
-                        ),
+                  child: _buildImage(imageUrl, height: 280),
                 ),
                 Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
+                  bottom: 0, left: 0, right: 0,
                   child: Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -202,22 +230,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          _product!['name'],
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        Text(
-                          _formatPrice(_product!['price'] as int),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
+                        Text(_str('name'),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18)),
+                        Text(_formatPrice(_product!['price'] as int),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16)),
                       ],
                     ),
                   ),
@@ -251,8 +273,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isStokHabis ? Colors.grey : _teal,
                         foregroundColor: Colors.white,
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                         elevation: 0,
@@ -276,55 +297,48 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Deskripsi Produk',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                  const Text('Deskripsi Produk',
+                      style: TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
-                  if (_product!['image_url'] != null &&
-                      (_product!['image_url'] as String).isNotEmpty)
+
+                  if (imageUrl.isNotEmpty)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        _product!['image_url'],
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      ),
+                      child: _buildImage(imageUrl),
                     ),
                   const SizedBox(height: 12),
+
                   RichText(
                     text: TextSpan(
-                      style: const TextStyle(
-                          color: Colors.black87, fontSize: 13),
+                      style: const TextStyle(color: Colors.black87, fontSize: 13),
                       children: [
                         TextSpan(
-                          text:
-                              '${_product!['name']} Berkualitas – ${_formatPrice(_product!['price'] as int)} / ${_product!['unit']}\n\n',
-                          style:
-                              const TextStyle(fontWeight: FontWeight.bold),
+                          text: '${_str('name')} Berkualitas – ${_formatPrice(_product!['price'] as int)} / $unit\n\n',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        TextSpan(text: _product!['description'] ?? ''),
+                        TextSpan(text: description),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_product!['specifications'] != null) ...[
+
+                  if (specs.isNotEmpty) ...[
                     const Text('Spesifikasi Produk:',
                         style: TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 13)),
                     const SizedBox(height: 6),
-                    Text(_product!['specifications'],
-                        style:
-                            const TextStyle(fontSize: 13, height: 1.6)),
+                    Text(specs,
+                        style: const TextStyle(fontSize: 13, height: 1.6)),
                     const SizedBox(height: 16),
                   ],
-                  if (_product!['advantages'] != null) ...[
+
+                  if (advantages.isNotEmpty) ...[
                     const Text('Keunggulan:',
                         style: TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 13)),
                     const SizedBox(height: 6),
-                    ...(_product!['advantages'] as String).split('\n').map(
+                    ...advantages.split('\n').map(
                           (line) => Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Row(
@@ -334,8 +348,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     style: TextStyle(fontSize: 13)),
                                 Expanded(
                                   child: Text(line,
-                                      style:
-                                          const TextStyle(fontSize: 13)),
+                                      style: const TextStyle(fontSize: 13)),
                                 ),
                               ],
                             ),

@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // Ganti sesuai IP laptop/PC kamu
   static const String baseUrl = 'http://192.168.43.197:8000/api';
 
   // ================= TOKEN =================
@@ -15,7 +14,6 @@ class ApiService {
 
   static Future<Map<String, String>> authHeaders() async {
     final token = await getToken();
-
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -23,7 +21,6 @@ class ApiService {
     };
   }
 
-  // ================= AUTH =================
 
   static Future<Map<String, dynamic>> register(
     String username,
@@ -42,7 +39,6 @@ class ApiService {
         'no_hp': noHp,
       }),
     );
-
     return jsonDecode(res.body);
   }
 
@@ -61,15 +57,21 @@ class ApiService {
         'password': password,
       }),
     );
-
     final data = jsonDecode(res.body);
-
     if (data['token'] != null) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', data['token']);
     }
-
     return data;
+  }
+
+  // ✅ Tambahan getProfile
+  static Future<Map<String, dynamic>> getProfile() async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/profile'),
+      headers: await authHeaders(),
+    );
+    return jsonDecode(res.body);
   }
 
   static Future<Map<String, dynamic>> updateProfile(
@@ -80,7 +82,6 @@ class ApiService {
       headers: await authHeaders(),
       body: jsonEncode(data),
     );
-
     return jsonDecode(res.body);
   }
 
@@ -89,7 +90,6 @@ class ApiService {
       Uri.parse('$baseUrl/logout'),
       headers: await authHeaders(),
     );
-
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
   }
@@ -101,7 +101,6 @@ class ApiService {
       Uri.parse('$baseUrl/products'),
       headers: await authHeaders(),
     );
-
     final List data = jsonDecode(res.body);
     return data.cast<Map<String, dynamic>>();
   }
@@ -111,7 +110,6 @@ class ApiService {
       Uri.parse('$baseUrl/products/$id'),
       headers: await authHeaders(),
     );
-
     return jsonDecode(res.body);
   }
 
@@ -122,7 +120,6 @@ class ApiService {
       Uri.parse('$baseUrl/products/category/$category'),
       headers: await authHeaders(),
     );
-
     final List data = jsonDecode(res.body);
     return data.cast<Map<String, dynamic>>();
   }
@@ -134,7 +131,6 @@ class ApiService {
       Uri.parse('$baseUrl/products/search?q=$keyword'),
       headers: await authHeaders(),
     );
-
     final List data = jsonDecode(res.body);
     return data.cast<Map<String, dynamic>>();
   }
@@ -146,7 +142,6 @@ class ApiService {
       Uri.parse('$baseUrl/cart'),
       headers: await authHeaders(),
     );
-
     final List data = jsonDecode(res.body);
     return data.cast<Map<String, dynamic>>();
   }
@@ -163,7 +158,6 @@ class ApiService {
         'quantity': quantity,
       }),
     );
-
     return jsonDecode(res.body);
   }
 
@@ -174,9 +168,7 @@ class ApiService {
     await http.put(
       Uri.parse('$baseUrl/cart/$cartId'),
       headers: await authHeaders(),
-      body: jsonEncode({
-        'quantity': quantity,
-      }),
+      body: jsonEncode({'quantity': quantity}),
     );
   }
 
@@ -187,9 +179,7 @@ class ApiService {
     await http.put(
       Uri.parse('$baseUrl/cart/$cartId'),
       headers: await authHeaders(),
-      body: jsonEncode({
-        'selected': selected,
-      }),
+      body: jsonEncode({'selected': selected}),
     );
   }
 
@@ -227,7 +217,6 @@ class ApiService {
         'items': items,
       }),
     );
-
     return jsonDecode(res.body);
   }
 
@@ -236,7 +225,6 @@ class ApiService {
       Uri.parse('$baseUrl/orders/$id'),
       headers: await authHeaders(),
     );
-
     return jsonDecode(res.body);
   }
 
@@ -245,7 +233,6 @@ class ApiService {
       Uri.parse('$baseUrl/orders'),
       headers: await authHeaders(),
     );
-
     final List data = jsonDecode(res.body);
     return data.cast<Map<String, dynamic>>();
   }
@@ -262,6 +249,46 @@ class ApiService {
         'payment_status': status,
         'payment_method': paymentMethod,
       }),
+    );
+  }
+
+  // ================= VOUCHERS =================
+
+  static Future<List<Map<String, dynamic>>> getVouchers() async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/vouchers'),
+      headers: await authHeaders(),
+    );
+    final List data = jsonDecode(res.body);
+    return data.cast<Map<String, dynamic>>();
+  }
+
+  static Future<List<dynamic>> getMyVouchers() async {
+    return await getVouchers();
+  }
+
+  static Future<Map<String, dynamic>> claimBirthdayVoucher() async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/vouchers/claim'),
+      headers: await authHeaders(),
+    );
+    return jsonDecode(res.body);
+  }
+
+  static Future<Map<String, dynamic>> validateVoucher(String code) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/vouchers/validate'),
+      headers: await authHeaders(),
+      body: jsonEncode({'code': code}),
+    );
+    return jsonDecode(res.body);
+  }
+
+  static Future<void> useVoucher(int voucherId) async {
+    await http.post(
+      Uri.parse('$baseUrl/vouchers/use'),
+      headers: await authHeaders(),
+      body: jsonEncode({'voucher_id': voucherId}),
     );
   }
 }
